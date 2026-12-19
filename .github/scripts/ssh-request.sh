@@ -11,7 +11,7 @@ set -euo pipefail
 
 : "${DEPLOY_SSH_KEY:?the production environment needs DEPLOY_SSH_KEY}"
 : "${DEPLOY_HOST_KEY:?the production environment needs DEPLOY_HOST_KEY}"
-host="${DEPLOY_HOST:-deploy.${PRODUCT_DOMAIN:?the organisation needs the secret PRODUCT_DOMAIN}}"
+host="${DEPLOY_HOST:-crm-deploy.${PRODUCT_DOMAIN:?the environment needs the secret PRODUCT_DOMAIN}}"
 host_pattern='^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$'
 key_pattern='^[a-z0-9-]+ [A-Za-z0-9+/]+=*$'
 [[ "$host" =~ $host_pattern ]] || { echo "PRODUCT_DOMAIN must be a plain domain name." >&2; exit 2; }
