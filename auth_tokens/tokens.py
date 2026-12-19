@@ -33,4 +33,4 @@ class RefreshToken(_SignedWithSettingsKey):
     """The long-lived token that renews the access token, once (rotation)."""
 
     token_type = "refresh"  # noqa: S105  # the type claim, not a secret
-    lifetime = timedelta(days=7)
+    lifetime = timedelta(days=3)

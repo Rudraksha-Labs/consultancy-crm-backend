@@ -46,7 +46,9 @@ INTERNAL_API_TOKEN = os.environ.get("INTERNAL_API_TOKEN", "")
 JWT_SIGNING_KEY = os.environ.get("JWT_SIGNING_KEY", "")
 # 15 minutes; JWT_ACCESS_TOKEN_MINUTES can only shorten it (1 to 15), e.g. to check refreshing.
 JWT_ACCESS_TOKEN_LIFETIME = read_access_token_lifetime(os.environ)
-JWT_REFRESH_TOKEN_LIFETIME = timedelta(days=7)
+# How long a login lasts from the moment of logging in; renewing never makes it longer (owner,
+# 2026-12-19: no device stays logged in for good).
+JWT_REFRESH_TOKEN_LIFETIME = timedelta(days=3)
 
 # Two-step login (issue 61). Authenticator secrets are sealed with TWO_FACTOR_SECRETS_KEY, a
 # Fernet key (from the server's env file), never SECRET_KEY. PLATFORM_ADMIN_TWO_FACTOR_DEFAULT
