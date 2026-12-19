@@ -11,8 +11,8 @@
 #   RULE  -        may change any time with the Settings workflow
 #         fixed    may be set once; the workflow refuses to change it afterwards (it would break
 #                  stored data: the database, two-step login secrets, the Central login's index)
-#         dbpass   the database password: changed only when the workflow's "change the database
-#                  password" box is ticked (the server changes it in PostgreSQL first)
+#         dbpass   the database password: changed only by the Database password workflow (the
+#                  server changes it in PostgreSQL first); Settings refuses a new one
 # Files, all in /opt/crm/deploy on the server, mode 600, owned by deploy:
 #   .env           deploy.sh, backup.sh and the tunnel      .env.postgres  the database container
 #   .env.backend   Django (backend, worker, migrations)     .env.frontend  Next.js
