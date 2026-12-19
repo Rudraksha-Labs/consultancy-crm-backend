@@ -263,13 +263,13 @@ class TestMoves:
             ),
             (
                 "terminated",
-                {"status": "active", "paid_until": days_ahead(3)},
-                "A Terminated Consultancy can't be changed.",
+                {"status": "suspended", "reason": "x"},
+                "A Terminated Consultancy can only be reactivated to Active.",
             ),
             (
                 "terminated",
                 {"status": "terminated", "reason": "again"},
-                "A Terminated Consultancy can't be changed.",
+                "A Terminated Consultancy can only be reactivated to Active.",
             ),
         ],
     )
@@ -323,6 +323,77 @@ class TestMoves:
         assert reload(abc).terminated_at is not None
         for host in (abc.host, build_host("abc-old")):
             assert api_client(host).get(CONSULTANCY_URL).status_code == status.HTTP_404_NOT_FOUND
+
+    def test_reactivating_switches_every_address_back_on(
+        self, abc: ConsultancyContext, platform_site: PlatformContext, ops: PlatformAdmin
+    ) -> None:
+        with schema_context(PUBLIC_SCHEMA):
+            Domain.objects.create(domain=build_host("abc-old"), tenant=abc.consultancy)
+        change(platform_site, abc, status="terminated", reason="Contract ended")
+
+        response = change(
+            platform_site, abc, status="active", paid_until=days_ahead(30), reason="Came back"
+        )
+
+        assert response.status_code == status.HTTP_200_OK
+        stored = reload(abc)
+        assert stored.status == "active"
+        assert stored.terminated_at is None
+        assert stored.paid_until == date.fromisoformat(days_ahead(30))
+        assert stored.status_reason == "Came back"
+        with schema_context(PUBLIC_SCHEMA):
+            assert not Domain.objects.filter(tenant=abc.consultancy, is_active=False).exists()
+        for host in (abc.host, build_host("abc-old")):
+            assert api_client(host).get(CONSULTANCY_URL).status_code == status.HTTP_200_OK
+        last = changes(abc)[-1]
+        assert (last.from_status, last.to_status, last.reason) == (
+            "terminated",
+            "active",
+            "Came back",
+        )
+
+    @pytest.mark.parametrize(
+        "body",
+        [
+            {"status": "active", "reason": "Came back"},
+            {"status": "active", "paid_until": days_ahead(-1)},
+            {"status": "active", "paid_until": "not a date"},
+        ],
+    )
+    def test_reactivating_needs_a_future_paid_until_date(
+        self,
+        abc: ConsultancyContext,
+        platform_site: PlatformContext,
+        ops: PlatformAdmin,
+        body: dict[str, str],
+    ) -> None:
+        change(platform_site, abc, status="terminated", reason="Contract ended")
+        before = len(changes(abc))
+
+        response = change(platform_site, abc, **body)
+
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert reload(abc).status == "terminated"
+        assert len(changes(abc)) == before
+
+    def test_reactivating_one_office_leaves_another_terminated(
+        self,
+        abc: ConsultancyContext,
+        make_consultancy: ConsultancyFactory,
+        platform_site: PlatformContext,
+        ops: PlatformAdmin,
+    ) -> None:
+        xyz = make_consultancy("XYZ Abroad", "xyzabroad")
+        change(platform_site, abc, status="terminated", reason="Contract ended")
+        change(platform_site, xyz, status="terminated", reason="Contract ended")
+
+        change(platform_site, abc, status="active", paid_until=days_ahead(30))
+
+        assert reload(xyz).status == "terminated"
+        assert reload(xyz).terminated_at is not None
+        with schema_context(PUBLIC_SCHEMA):
+            assert not Domain.objects.filter(tenant=xyz.consultancy, is_active=True).exists()
+        assert api_client(xyz.host).get(CONSULTANCY_URL).status_code == status.HTTP_404_NOT_FOUND
 
     def test_terminated_data_is_kept(
         self, abc: ConsultancyContext, platform_site: PlatformContext, ops: PlatformAdmin

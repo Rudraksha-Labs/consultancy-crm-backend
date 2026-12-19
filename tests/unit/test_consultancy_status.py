@@ -50,6 +50,7 @@ class TestMoves:
             (ConsultancyStatus.SUSPENDED, ConsultancyStatus.ACTIVE),
             (ConsultancyStatus.SUSPENDED, ConsultancyStatus.PAST_DUE),
             (ConsultancyStatus.SUSPENDED, ConsultancyStatus.TERMINATED),
+            (ConsultancyStatus.TERMINATED, ConsultancyStatus.ACTIVE),
         ],
     )
     def test_allowed(self, from_status: ConsultancyStatus, to_status: ConsultancyStatus) -> None:
@@ -66,14 +67,18 @@ class TestMoves:
             (ConsultancyStatus.PAST_DUE, ConsultancyStatus.EVALUATION),
             (ConsultancyStatus.SUSPENDED, ConsultancyStatus.SUSPENDED),
             (ConsultancyStatus.SUSPENDED, ConsultancyStatus.EVALUATION),
-            *((ConsultancyStatus.TERMINATED, to_status) for to_status in ConsultancyStatus),
+            *(
+                (ConsultancyStatus.TERMINATED, to_status)
+                for to_status in ConsultancyStatus
+                if to_status != ConsultancyStatus.ACTIVE
+            ),
         ],
     )
     def test_refused(self, from_status: ConsultancyStatus, to_status: ConsultancyStatus) -> None:
         assert not can_move(from_status, to_status)
 
-    def test_terminated_is_final(self) -> None:
-        assert ALLOWED_MOVES[ConsultancyStatus.TERMINATED] == frozenset()
+    def test_terminated_can_only_be_reactivated(self) -> None:
+        assert ALLOWED_MOVES[ConsultancyStatus.TERMINATED] == frozenset({ConsultancyStatus.ACTIVE})
 
     def test_every_status_has_its_moves_listed(self) -> None:
         assert set(ALLOWED_MOVES) == set(ConsultancyStatus)

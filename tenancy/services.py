@@ -59,7 +59,7 @@ STATUS_LABELS = {
     ConsultancyStatus.SUSPENDED: "Suspended",
     ConsultancyStatus.TERMINATED: "Terminated",
 }
-TERMINATED_IS_FINAL_MESSAGE = "A Terminated Consultancy can't be changed."
+TERMINATED_IS_FINAL_MESSAGE = "A Terminated Consultancy can only be reactivated to Active."
 ALREADY_STARTED_MESSAGE = "This Consultancy already has a Status."
 NOT_IN_EVALUATION_MESSAGE = "Only a Consultancy in Evaluation can have its evaluation extended."
 REASON_NEEDED_MESSAGE = "Give a reason."
@@ -242,12 +242,17 @@ def extend_evaluation(
 def activate(consultancy: Consultancy, *, paid_until: date, reason: str, by: PlatformAdmin) -> None:
     """Make the Consultancy Active, paid up to `paid_until`; everything works again.
 
+    From Terminated this is Reactivate: every one of its hosts is switched back on.
+
     Raises:
         InvalidStatusChangeError: The move or the date is refused.
     """
     _check_future_date(paid_until)
 
     def apply(locked: Consultancy) -> None:
+        if get_status(locked) == ConsultancyStatus.TERMINATED:
+            locked.terminated_at = None
+            Domain.objects.filter(tenant=locked).update(is_active=True)
         locked.paid_until = paid_until
         locked.evaluation_ends_at = None
         locked.suspended_at = None
@@ -282,7 +287,9 @@ def suspend(consultancy: Consultancy, *, reason: str, by: PlatformAdmin) -> None
 
 
 def terminate(consultancy: Consultancy, *, reason: str, by: PlatformAdmin) -> None:
-    """Close the Consultancy for good: every one of its hosts is switched off. Data is kept.
+    """Close the Consultancy: every one of its hosts is switched off. Data is kept.
+
+    Only Reactivate (`activate`) brings it back.
 
     Raises:
         InvalidStatusChangeError: Already Terminated, or the reason is missing.
