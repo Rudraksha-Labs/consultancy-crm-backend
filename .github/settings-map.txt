@@ -44,7 +44,7 @@ POSTGRES_PASSWORD            .env.postgres,.env.backend   secret  required  dbpa
 # --- Shared by Django and Next.js ---------------------------------------------------------------
 # PRODUCT_DOMAIN is the CRM's domain: an environment secret in each code repository (backend:
 # production and production-settings; frontend: production), never an organisation secret, because
-# other apps in the organisation have other domains. The deploy jobs reach deploy.<it> as well. A
+# other apps in the organisation have other domains. The deploy jobs reach crm-deploy.<it> as well. A
 # secret, not a variable: the repositories are public, and a secret is hidden in their workflow logs.
 PRODUCT_DOMAIN               .env.backend,.env.frontend   secret  required  -
 INTERNAL_API_TOKEN           .env.backend,.env.frontend   secret  required  -
