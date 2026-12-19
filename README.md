@@ -425,8 +425,8 @@ and in one place, `tenancy/status.py`; changes go only through `tenancy.services
 (`start_evaluation`, `start_active`, `extend_evaluation`, `activate`, `mark_past_due`, `suspend`,
 `terminate`, or `change_status` to pick one). Refused moves raise `InvalidStatusChangeError` with a
 short message. Allowed: Evaluation -> Active; Active, Past due and Suspended between each other
-(Active -> Active renews the paid-until date); anything -> Terminated, which is final and switches
-off every Domain. A reason is required for Past due, Suspended and Terminated (at most 500
+(Active -> Active renews the paid-until date); anything -> Terminated, which switches off every
+Domain; Terminated -> Active only (Reactivate: a new paid-until date, every Domain back on). A reason is required for Past due, Suspended and Terminated (at most 500
 characters); dates must be after today and within 10 years. Every change writes an append-only
 `ConsultancyStatusChange` (who, from, to, reason, dates, when) in the public schema.
 
@@ -606,7 +606,8 @@ for 14 days, or Active with a paid-until date). The rest of the address is `PROD
 the backend's environment. Once it is set up, use **Add admin** on its row to invite its Admins by
 Code; they log in at `http://<subdomain>.localhost:8080/`. **Change status** moves it between Evaluation, Active,
 Past due, Suspended and Terminated (issue 42). Past due and Suspended are read-only for its Staff;
-Terminated is final and switches off its addresses (they answer 404). No data is ever deleted.
+Terminated switches off its addresses (they answer 404); its row's **Reactivate** makes it Active
+again with a new paid-until date. No data is ever deleted.
 
 ### Central login (issue 44)
 

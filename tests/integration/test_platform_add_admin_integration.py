@@ -213,7 +213,9 @@ class TestAddAdmin:
         response = add_admin(platform_site.client, everest.public_id)
 
         assert response.status_code == status.HTTP_400_BAD_REQUEST
-        assert response.json() == {"detail": "A Terminated Consultancy can't be changed."}
+        assert response.json() == {
+            "detail": "A Terminated Consultancy can only be reactivated to Active."
+        }
         assert staff_of(everest) == []
         assert mail.outbox == []
 

@@ -31,3 +31,7 @@ Allowed moves: Evaluation → Active; Active ↔ Past due ↔ Suspended; any →
 - Every new endpoint is covered automatically; tests check each Status against every endpoint group.
 - Some writes must still work in a read-only office (logging in, refreshing a token, logging out). They are listed in the middleware, and the list is tested.
 - The Inbox follows the same rule: a Past due or Suspended office can read but not send.
+
+## Amendment (2026-12-19)
+
+Terminated is no longer final: a Platform Admin may move it to Active only (Reactivate), with a new paid-until date and an optional reason. Every one of its Domains is switched back on and `terminated_at` is cleared; the move is kept in the Consultancy Status Change record like any other. No other move out of Terminated is allowed.

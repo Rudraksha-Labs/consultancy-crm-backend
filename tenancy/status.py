@@ -61,7 +61,7 @@ class ConsultancyStatus(StrEnum):
 
 
 # Evaluation -> Active; Active, Past due and Suspended between each other (Active -> Active
-# renews the paid-until date); anything -> Terminated, which is final.
+# renews the paid-until date); anything -> Terminated; Terminated -> Active only (Reactivate).
 ALLOWED_MOVES: dict[ConsultancyStatus, frozenset[ConsultancyStatus]] = {
     ConsultancyStatus.EVALUATION: frozenset(
         {ConsultancyStatus.ACTIVE, ConsultancyStatus.TERMINATED}
@@ -80,7 +80,7 @@ ALLOWED_MOVES: dict[ConsultancyStatus, frozenset[ConsultancyStatus]] = {
     ConsultancyStatus.SUSPENDED: frozenset(
         {ConsultancyStatus.ACTIVE, ConsultancyStatus.PAST_DUE, ConsultancyStatus.TERMINATED}
     ),
-    ConsultancyStatus.TERMINATED: frozenset(),
+    ConsultancyStatus.TERMINATED: frozenset({ConsultancyStatus.ACTIVE}),
 }
 
 READ_ONLY_STATUSES = frozenset({ConsultancyStatus.PAST_DUE, ConsultancyStatus.SUSPENDED})
