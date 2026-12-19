@@ -79,7 +79,8 @@ from another schema, without `tenant_schema`, or of the wrong kind for the host;
 `BearerTokenAuthentication` also refuses inactive people and an old `auth_version`. Refresh
 tokens are recorded in `IssuedRefreshToken`, in the schema they were issued on.
 `auth_tokens.services.sign_out_everywhere(person)` ends every login of a person at once.
-Access tokens last 15 minutes (`JWT_ACCESS_TOKEN_MINUTES` can shorten it), refresh tokens 7 days.
+Access tokens last 15 minutes (`JWT_ACCESS_TOKEN_MINUTES` can shorten it). A login lasts 3 days
+from the moment of logging in: renewing never makes it longer, and no access token outlasts it.
 
 ## Employees and joining (issue 07)
 

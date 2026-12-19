@@ -67,8 +67,13 @@ def issue_tokens(
     }
     if isinstance(person, PlatformVisitor):
         claims["visit"] = str(person.support_visit_public_id)
-    refresh = _new_token(RefreshToken(), claims, settings.JWT_REFRESH_TOKEN_LIFETIME)
-    access = _new_token(AccessToken(), claims, settings.JWT_ACCESS_TOKEN_LIFETIME)
+    # A login ends a fixed time after logging in on this device, however often it is renewed;
+    # no access token outlasts it.
+    login_ends_at = device.signed_in_at + settings.JWT_REFRESH_TOKEN_LIFETIME
+    refresh = _new_token(RefreshToken(), claims, login_ends_at)
+    access = AccessToken()
+    access_ends_at = min(access.current_time + settings.JWT_ACCESS_TOKEN_LIFETIME, login_ends_at)
+    access = _new_token(access, claims, access_ends_at)
     IssuedRefreshToken.objects.create(
         jti=refresh["jti"],
         kind=kind,
@@ -315,8 +320,8 @@ def _kinds_served_here() -> frozenset[TokenKind]:
     return frozenset({TokenKind.STAFF, TokenKind.SUPPORT_ACCESS})
 
 
-def _new_token[T: Token](token: T, claims: dict[str, Any], lifetime: timedelta) -> T:
-    token.set_exp(lifetime=lifetime)
+def _new_token[T: Token](token: T, claims: dict[str, Any], ends_at: datetime) -> T:
+    token.set_exp(from_time=ends_at, lifetime=timedelta(0))
     for name, value in claims.items():
         token[name] = value
     return token
