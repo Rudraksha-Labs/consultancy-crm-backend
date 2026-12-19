@@ -11,8 +11,8 @@
 #   RULE  -        may change any time with the Settings workflow
 #         fixed    may be set once; the workflow refuses to change it afterwards (it would break
 #                  stored data: the database, two-step login secrets, the Central login's index)
-#         dbpass   the database password: changed only when the workflow's "change the database
-#                  password" box is ticked (the server changes it in PostgreSQL first)
+#         dbpass   the database password: changed only by the Database password workflow (the
+#                  server changes it in PostgreSQL first); Settings refuses a new one
 # Files, all in /opt/crm/deploy on the server, mode 600, owned by deploy:
 #   .env           deploy.sh, backup.sh and the tunnel      .env.postgres  the database container
 #   .env.backend   Django (backend, worker, migrations)     .env.frontend  Next.js
@@ -42,10 +42,10 @@ POSTGRES_USER                .env.postgres,.env.backend   var     required  fixe
 POSTGRES_PASSWORD            .env.postgres,.env.backend   secret  required  dbpass
 
 # --- Shared by Django and Next.js ---------------------------------------------------------------
-# PRODUCT_DOMAIN is the one place the domain is kept: an organisation secret (Rudraksha-IT ->
-# Settings -> Secrets and variables -> Actions), shared with both code repositories, so the
-# deploy jobs reach deploy.<it> as well. A secret, not a variable: the repositories are public,
-# and a secret is hidden in their workflow logs.
+# PRODUCT_DOMAIN is the CRM's domain: an environment secret in each code repository (backend:
+# production and production-settings; frontend: production), never an organisation secret, because
+# other apps in the organisation have other domains. The deploy jobs reach deploy.<it> as well. A
+# secret, not a variable: the repositories are public, and a secret is hidden in their workflow logs.
 PRODUCT_DOMAIN               .env.backend,.env.frontend   secret  required  -
 INTERNAL_API_TOKEN           .env.backend,.env.frontend   secret  required  -
 PLATFORM_SUBDOMAIN           .env.backend,.env.frontend   var     optional  -
