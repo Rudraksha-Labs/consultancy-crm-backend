@@ -18,6 +18,7 @@ from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
 from django.http import HttpRequest, HttpResponse
 from django_tenants.utils import schema_context, tenant_context
+from freezegun import freeze_time
 from pytest_django.fixtures import Settings
 from rest_framework import status
 from rest_framework.test import APIClient
@@ -49,7 +50,7 @@ PLATFORM_LOGOUT_URL = "/api/platform/auth/logout/"
 PLATFORM_ME_URL = "/api/platform/me/"
 REFUSED = {"detail": "Invalid or expired token."}
 ACCESS_MINUTES = 15
-REFRESH_DAYS = 7
+REFRESH_DAYS = 3
 OTHER_KEY = "another-signing-key-that-is-long-enough-0123"
 
 
@@ -138,7 +139,7 @@ class TestStaffLogin:
 
         assert claims_of(first["access"])["device"] != claims_of(second["access"])["device"]
 
-    def test_access_lasts_15_minutes_and_refresh_7_days(
+    def test_access_lasts_15_minutes_and_refresh_3_days(
         self, make_consultancy: ConsultancyFactory
     ) -> None:
         abc = make_consultancy("ABC Education", "abcedu")
@@ -148,7 +149,8 @@ class TestStaffLogin:
 
         access, refresh = claims_of(body["access"]), claims_of(body["refresh"])
         assert access["exp"] - access["iat"] == ACCESS_MINUTES * 60
-        assert refresh["exp"] - refresh["iat"] == REFRESH_DAYS * 24 * 60 * 60
+        # The login's end counts from the moment of logging in, a moment before the token's own.
+        assert 0 <= REFRESH_DAYS * 24 * 60 * 60 - (refresh["exp"] - refresh["iat"]) <= 1
 
     def test_no_cookie_is_set(self, make_consultancy: ConsultancyFactory) -> None:
         abc = make_consultancy("ABC Education", "abcedu")
@@ -258,6 +260,52 @@ class TestRefresh:
         response = abc.client.post(REFRESH_URL, {"refresh": tokens.refresh}, format="json")
 
         assert response.status_code == status.HTTP_401_UNAUTHORIZED
+
+
+class TestLoginLastsThreeDays:
+    """A login ends three days after it started, however often it is renewed (owner, 2026-12-19)."""
+
+    def test_the_login_lifetime_is_three_days(self) -> None:
+        assert timedelta(days=3) == settings.JWT_REFRESH_TOKEN_LIFETIME
+
+    def test_a_renewed_login_still_ends_three_days_after_logging_in(
+        self, make_consultancy: ConsultancyFactory
+    ) -> None:
+        abc = make_consultancy("ABC Education", "abcedu")
+        counsellor = abc.add_staff(Role.COUNSELLOR)
+        start = datetime.now(UTC).replace(microsecond=0)
+        with freeze_time(start) as clock:
+            tokens = abc.tokens_for(counsellor)
+            clock.tick(timedelta(days=2))
+
+            response = abc.client.post(REFRESH_URL, {"refresh": tokens.refresh}, format="json")
+
+            assert response.status_code == status.HTTP_200_OK
+            renewed = response.json()["refresh"]
+            assert _expires_at(renewed) == start + timedelta(days=3)
+            clock.tick(timedelta(days=1, seconds=1))
+            again = abc.client.post(REFRESH_URL, {"refresh": renewed}, format="json")
+            assert again.status_code == status.HTTP_401_UNAUTHORIZED
+
+    def test_an_access_token_never_outlasts_the_login(
+        self, make_consultancy: ConsultancyFactory
+    ) -> None:
+        abc = make_consultancy("ABC Education", "abcedu")
+        counsellor = abc.add_staff(Role.COUNSELLOR)
+        start = datetime.now(UTC).replace(microsecond=0)
+        with freeze_time(start) as clock:
+            tokens = abc.tokens_for(counsellor)
+            clock.tick(timedelta(days=3) - timedelta(minutes=5))
+
+            response = abc.client.post(REFRESH_URL, {"refresh": tokens.refresh}, format="json")
+
+            assert response.status_code == status.HTTP_200_OK
+            assert _expires_at(response.json()["access"]) == start + timedelta(days=3)
+
+
+def _expires_at(raw: str) -> datetime:
+    claims = jwt.decode(raw, options={"verify_signature": False})
+    return datetime.fromtimestamp(claims["exp"], tz=UTC)
 
 
 class TestLogout:
